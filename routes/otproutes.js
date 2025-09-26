@@ -2,22 +2,26 @@ import express from "express";
 import twilio from "twilio";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
+import dotenv from "dotenv";
 import usermodel from "../models/usermodel.js";
+
+dotenv.config(); // Load .env variables
 
 const router = express.Router();
 
-// Twilio credentials
-const accountSid = "ACdd42838205aca38f3a671d58434c4f1c";
-const authToken = "783b25a35ddeecb85c7725ae0b3d61eb";
-const serviceSid = "VA4d217cab74fce7977e1abeba68b31555";
-const twilioNumber = "+15183333795"; // Your Twilio number
+// Twilio credentials from .env
+const accountSid = process.env.TWILIO_ACCOUNT_SID;
+const authToken = process.env.TWILIO_AUTH_TOKEN;
+const serviceSid = process.env.TWILIO_SERVICE_SID;
+const twilioNumber = process.env.TWILIO_NUMBER;
 
 const client = twilio(accountSid, authToken);
 
-// JWT secret
-const JWT_SECRET =  "supersecretkey";
+// JWT secrets from .env
+const JWT_SECRET = process.env.JWT_SECRET;
+const JWT_PASSWORD_KEY = process.env.JWT_PASSWORD_KEY;
 
-// Temporary in-memory store for OTP (use Redis in production)
+// Temporary in-memory OTP store
 let otpStore = {}; // { phone: { otp, otpExpiry, name, email, password } }
 
 /**
@@ -33,19 +37,18 @@ router.post("/send-otp", async (req, res) => {
       return res.status(400).json({
         success: false,
         message: "Name, email, password and phone are required",
-      }
-    );
+      });
     }
-    
 
     const formattedPhone = phone.startsWith("+") ? phone : `+91${phone}`;
 
     // Check if user already exists
     const existingUser = await usermodel.findOne({ phone: formattedPhone });
     if (existingUser) {
-      return res
-        .status(400)
-        .json({ success: false, message: "User already exists. Please login." });
+      return res.status(400).json({
+        success: false,
+        message: "User already exists. Please login.",
+      });
     }
 
     // Generate OTP
@@ -60,9 +63,9 @@ router.post("/send-otp", async (req, res) => {
       email,
       password: await bcrypt.hash(password, 10),
     };
-    console.log("Stored keys in otpStore:", Object.keys(otpStore));
-console.log("Looking for:", formattedPhone);
 
+    console.log("Stored keys in otpStore:", Object.keys(otpStore));
+    console.log("Looking for:", formattedPhone);
 
     // Send OTP via Twilio
     await client.messages.create({
@@ -72,13 +75,12 @@ console.log("Looking for:", formattedPhone);
     });
 
     return res.json({ success: true, message: "OTP sent successfully" });
- } catch (error) {
-  console.error("Error sending OTP:", error.message, error.code, error.stack);
-  return res
-    .status(500)
-    .json({ success: false, message: error.message || "Server error sending OTP" });
-}
-
+  } catch (error) {
+    console.error("Error sending OTP:", error.message, error.code, error.stack);
+    return res
+      .status(500)
+      .json({ success: false, message: error.message || "Server error sending OTP" });
+  }
 });
 
 /**
@@ -88,7 +90,7 @@ console.log("Looking for:", formattedPhone);
  */
 router.post("/verify-otp", async (req, res) => {
   try {
-    const { phone, otp, } = req.body;
+    const { phone, otp } = req.body;
 
     if (!phone || !otp) {
       return res
@@ -155,6 +157,12 @@ router.post("/verify-otp", async (req, res) => {
       .json({ success: false, message: "Server error verifying OTP" });
   }
 });
+
+/**
+ * -------------------------
+ * Login
+ * -------------------------
+ */
 router.post("/login", async (req, res) => {
   try {
     const { email, password } = req.body;
@@ -172,7 +180,7 @@ router.post("/login", async (req, res) => {
     }
 
     // Generate token
-    const token = jwt.sign({ id: exist._id }, "passwordkey", { expiresIn: "1h" });
+    const token = jwt.sign({ id: exist._id }, JWT_PASSWORD_KEY, { expiresIn: "1h" });
 
     // Optional: save token if you want persistent session
     exist.token = token;
@@ -189,11 +197,9 @@ router.post("/login", async (req, res) => {
     res.status(500).json({ msg: "Server error" });
   }
 });
+
 router.get("/login", (req, res) => {
   res.json({ msg: "login route" });
 });
 
 export default router;
-
-
-

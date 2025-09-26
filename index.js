@@ -4,7 +4,7 @@ import cors from "cors";
 import dotenv from "dotenv";
 dotenv.config();
 
-import router from "./routes/auth_routes.js";
+
 import otpRoutes from "./routes/otproutes.js";
 import reportrouter from "./routes/report_routes.js";
 import updaterouter from "./routes/updatedroutes.js";
@@ -29,8 +29,8 @@ connect(db)
   .then(() => {
     console.log("MongoDB connected");
     const PORT = process.env.PORT || 3000;
-    app.listen(PORT, () => {
-      console.log(`Server is running on port ${PORT}`);
+    app.listen(PORT,"0.0.0.0", () => {
+      console.log(`Server is running on port http://localhost:3000`);
     });
   })
   .catch((err) => {
